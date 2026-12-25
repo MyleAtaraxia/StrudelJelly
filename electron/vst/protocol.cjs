@@ -16,6 +16,17 @@ function encodeJson(msg) {
   return out;
 }
 
+// The host only sends JSON objects, but plugins can print to its stdout too (Kontakt 8 logs there), which would be
+// read as a huge frame length and swallow every later reply. So each frame header is checked, and anything that is
+// not one is skipped.
+const MAX_REPLY = 256 << 20; // plugin states can be large; text read as a length is bigger still
+const HEADER = 6; // u32 length | u8 kind | '{'
+
+const isHeader = (b, at) => {
+  const n = b.readUInt32LE(at);
+  return n >= 3 && n <= MAX_REPLY && b[at + 4] === JSON_KIND && b[at + 5] === 0x7b;
+};
+
 // Streaming decoder: feed() chunks, get back complete JSON messages.
 class Decoder {
   constructor(onJson) {
@@ -24,7 +35,13 @@ class Decoder {
   }
   feed(chunk) {
     this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : chunk;
-    while (this.buf.length >= 4) {
+    while (this.buf.length >= HEADER) {
+      if (!isHeader(this.buf, 0)) {
+        let at = 1;
+        while (at + HEADER <= this.buf.length && !isHeader(this.buf, at)) at++;
+        this.buf = this.buf.subarray(at); // a header split across chunks stays for the next feed
+        continue;
+      }
       const n = this.buf.readUInt32LE(0);
       if (this.buf.length < 4 + n) break;
       const kind = this.buf[4];
