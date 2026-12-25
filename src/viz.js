@@ -164,9 +164,10 @@ export function createViz({ panel, strip, canvas, scheduler, onHover, onPick, on
   }
 
   // ---------- drawing ----------
-  // stopped: from cycle 0 (or wherever the user panned to), playhead resting at cycle 0
+  // stopped: the playhead rests where Play will start (lastEnd: 0, or where the timeline jumped to)
   function still() {
-    draw(follow ? 0 : viewFrom, -Infinity, 0, 0.35);
+    const at = scheduler().lastEnd || 0;
+    draw(follow ? Math.max(0, at - CYCLES * PLAYHEAD) : viewFrom, -Infinity, at, 0.35);
   }
   function frame() {
     if (!visible || !playing) return;

@@ -2,6 +2,7 @@ import './style.css';
 import { createEditor, allBuiltinUrls, onDocChange, onSelectionChange, cursorPos, softEvaluate, setPatternMarks, highlightSource, revealSource, stopExample, playingExample } from './strudel.js';
 import { createSketches } from './sketches.js';
 import { createViz, ZOOM_LEVELS, ROW_ZOOM_LEVELS } from './viz.js';
+import { createTimeline } from './timeline.js';
 import { initSounds } from './sounds/index.js';
 import { initDocs } from './docs/index.js';
 import { initVstUi } from './vst/ui/index.js';
@@ -61,6 +62,7 @@ window.fetch = (input, init) => {
 const mq = matchMedia('(prefers-color-scheme: dark)');
 let editor;
 let viz;
+let timeline;
 const isDark = () => {
   const pref = store.get('jelly-theme', 'system');
   return pref === 'dark' || (pref === 'system' && mq.matches);
@@ -182,9 +184,11 @@ editor = createEditor({
     try { viz?.redraw(); } catch (e) { console.warn('viz', e); }
     renderTransport();
     renderTempo();
+    timeline?.update();
   },
   onFrame: () => {
     viz.frame();
+    timeline.render();
     renderCycle();
     danceMascot();
   },
@@ -199,6 +203,8 @@ editor = createEditor({
     renderCycle();
     danceMascot();
     renderTransport();
+    if (started) timeline?.render();
+    else timeline?.stopped();
   },
 });
 // VST: autocomplete, status pills, hover card, Ctrl+click and knobs-to-code (src/vst/ui); the Mixer pane is below
@@ -213,6 +219,12 @@ viz = createViz({
   onFollowChange: (following) => ($('viz-follow').hidden = following),
 });
 $('viz-follow').addEventListener('click', () => viz.follow());
+timeline = createTimeline({
+  el: $('timeline'), scheduler: () => editor.repl.scheduler, code: () => editor.code, isPlaying: () => started,
+  // after a jump the roll goes back to the playhead
+  onSeek: () => { viz.follow(); viz.redraw(); renderCycle(); },
+});
+onDocChange(editor, () => setTimeout(() => timeline.update()));
 viz.setVisible(prefs.visualStrip);
 renderTempo();
 renderTransport();
@@ -313,8 +325,12 @@ function setVizHeight(px, save = true) {
   fitVizHeight();
   if (save) savePrefs();
 }
+// leave the code at least 140px (12: the splitter, and the gap under the timeline)
+function maxVizHeight() {
+  return Math.max(MIN_VIZ, mainCol.clientHeight - 12 - 140 - $('timeline').offsetHeight - 12);
+}
 function fitVizHeight() {
-  const max = Math.max(MIN_VIZ, mainCol.clientHeight - 12 - 140); // leave the code at least 140px
+  const max = maxVizHeight();
   const h = Math.min(max, prefs.vizHeight);
   mainCol.style.setProperty('--viz-h', h + 'px');
   splitter.setAttribute('aria-valuenow', String(h));
@@ -326,7 +342,7 @@ splitter.addEventListener('pointerdown', (e) => {
   splitter.classList.add('dragging');
   const startY = e.clientY;
   const startH = $('viz').offsetHeight;
-  const maxH = Math.max(MIN_VIZ, mainCol.clientHeight - 12 - 140);
+  const maxH = maxVizHeight();
   const move = (ev) => setVizHeight(Math.min(maxH, startH + startY - ev.clientY), false);
   const up = () => {
     splitter.classList.remove('dragging');
@@ -341,7 +357,7 @@ splitter.addEventListener('pointerdown', (e) => {
 });
 splitter.addEventListener('keydown', (e) => {
   const cur = $('viz').offsetHeight;
-  if (e.key === 'ArrowUp') setVizHeight(Math.min(mainCol.clientHeight - 12 - 140, cur + 20));
+  if (e.key === 'ArrowUp') setVizHeight(Math.min(maxVizHeight(), cur + 20));
   else if (e.key === 'ArrowDown') setVizHeight(cur - 20);
   else return;
   e.preventDefault();
@@ -361,6 +377,7 @@ const sketches = createSketches({
   onOpen: () => {
     clearTimeout(hotTimer);
     if (started) editor.stop();
+    timeline.reset();
     showError(null);
     renderCursor();
     if (loaded) refreshPattern();
