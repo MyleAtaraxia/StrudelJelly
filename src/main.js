@@ -111,6 +111,8 @@ const errorBox = $('error');
 const playBtn = $('play');
 let loaded = false;
 let started = false;
+let paused = false; // stopped, with the song position kept
+const pauseBtn = $('pause');
 let evalError = null;
 let exporter = null; // the Export pane, below
 let tempoTimer = null;
@@ -122,9 +124,12 @@ function renderTransport() {
   playBtn.disabled = !loaded;
   exporter?.render();
   playBtn.classList.toggle('loading', !loaded);
-  playBtn.classList.toggle('is-playing', started);
-  $('play-label').textContent = started ? 'Stop' : 'Play';
-  playBtn.title = !loaded ? 'Loading sounds' : started ? 'Stop (Ctrl+.). Ctrl+Enter updates.' : 'Play (Ctrl+Enter)';
+  playBtn.classList.toggle('is-playing', started || paused);
+  $('play-label').textContent = started || paused ? 'Stop' : 'Play';
+  playBtn.title = !loaded ? 'Loading sounds' : started ? 'Stop (Ctrl+.). Ctrl+Enter updates.' : paused ? 'Stop (Ctrl+.)' : 'Play (Ctrl+Enter)';
+  pauseBtn.disabled = !started && !paused;
+  pauseBtn.setAttribute('aria-pressed', String(paused));
+  pauseBtn.title = paused ? 'Resume (Space)' : 'Pause (Space)';
 }
 function renderTempo() {
   const cps = editor?.repl.scheduler.cps;
@@ -135,7 +140,8 @@ function renderTempo() {
 // cycle counter: runs from the draw loop while playing, back to 0 when stopped
 let shownCycle = -1;
 function renderCycle() {
-  const c = started ? Math.max(0, Math.floor(editor.repl.scheduler.now())) : 0;
+  const s = editor.repl.scheduler;
+  const c = started ? Math.max(0, Math.floor(s.now())) : paused ? Math.floor(s.lastEnd) : 0;
   if (c === shownCycle) return;
   shownCycle = c;
   $('cycle').innerHTML = `cycle <b>${c}</b>`;
@@ -168,7 +174,21 @@ function showError(err) {
   renderTransport();
 }
 const evaluate = () => editor.evaluate().catch(showError);
-const toggle = () => (playingExample() ? stopExample() : started ? editor.stop() : evaluate());
+const toggle = () => (playingExample() ? stopExample() : started || paused ? editor.stop() : evaluate());
+// The scheduler's own pause() replays the missed ticks on resume (the position jumps ahead), so pause is a stop that
+// puts the cycle counter back.
+function togglePause() {
+  if (paused) return void evaluate();
+  if (!started) return;
+  const s = editor.repl.scheduler;
+  const at = Math.max(0, Math.min(s.now(), s.lastEnd));
+  editor.stop();
+  paused = true;
+  s.lastBegin = s.lastEnd = at;
+  renderTransport();
+  renderCycle();
+  viz.redraw();
+}
 
 editor = createEditor({
   root: $('editor'),
@@ -191,6 +211,7 @@ editor = createEditor({
   onUpdateState: (s) => {
     if (!!s.started === started) return;
     started = !!s.started;
+    if (started) paused = false;
     if (started) stopExample(); // one thing plays at a time
     viz?.setPlaying(started);
     clearInterval(tempoTimer);
@@ -213,6 +234,17 @@ viz = createViz({
   onFollowChange: (following) => ($('viz-follow').hidden = following),
 });
 $('viz-follow').addEventListener('click', () => viz.follow());
+// every stop (button, Ctrl+., Vim :q) goes through the scheduler; one while paused rewinds
+const halt = editor.repl.scheduler.stop.bind(editor.repl.scheduler);
+editor.repl.scheduler.stop = () => {
+  const wasPaused = paused;
+  paused = false;
+  halt();
+  if (!wasPaused) return;
+  viz.redraw();
+  renderCycle();
+  renderTransport();
+};
 viz.setVisible(prefs.visualStrip);
 renderTempo();
 renderTransport();
@@ -243,6 +275,20 @@ hotSetting.addEventListener('change', () => {
 });
 
 playBtn.addEventListener('click', toggle);
+pauseBtn.addEventListener('click', togglePause);
+// Space pauses and resumes, except while typing. A button reached with Tab keeps Space as its press; one that was
+// only clicked (Play, Loop) still has focus but must not swallow it.
+let byMouse = false;
+document.addEventListener('pointerdown', () => { byMouse = true; }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab') byMouse = false; }, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key !== ' ' || e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (e.target.closest('.cm-editor, input, textarea, select, [contenteditable="true"]')) return;
+  if (!byMouse && e.target.closest('button, a, summary')) return;
+  if (!started && !paused) return;
+  e.preventDefault();
+  togglePause();
+});
 // the editor handles these itself while it has focus (and prevents default); this covers focus elsewhere
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
@@ -360,7 +406,7 @@ const sketches = createSketches({
   // a different sketch is open: stop the old one's music and show the new one's pattern
   onOpen: () => {
     clearTimeout(hotTimer);
-    if (started) editor.stop();
+    if (started || paused) editor.stop();
     showError(null);
     renderCursor();
     if (loaded) refreshPattern();
@@ -524,7 +570,8 @@ const docs = initDocs({
   sounds,
   sketches: { list: () => jelly.sketchList(), open: (name) => sketches.open(name) },
   commands: () => [
-    { label: started ? 'Stop' : 'Play', hint: started ? 'Ctrl+.' : 'Ctrl+Enter', run: toggle },
+    { label: started || paused ? 'Stop' : 'Play', hint: started || paused ? 'Ctrl+.' : 'Ctrl+Enter', run: toggle },
+    ...(started || paused ? [{ label: paused ? 'Resume' : 'Pause', run: togglePause }] : []),
     { label: 'New sketch', hint: 'Ctrl+N', run: () => sketches.create() },
     { label: 'Save sketch', hint: 'Ctrl+S', run: () => sketches.save() },
     { label: 'Rename sketch', run: () => nameBtn.dispatchEvent(new MouseEvent('dblclick')) },
