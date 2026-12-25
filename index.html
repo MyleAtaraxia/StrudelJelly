@@ -51,6 +51,15 @@
 
   <main class="workspace">
     <div class="main-col" id="main-col">
+    <section class="panel timeline" id="timeline" data-testid="timeline" aria-label="Timeline">
+      <span class="tl-time" data-testid="timeline-time" title="Position / song length (set the length with // @end 64)">0:00 / --:--</span>
+      <button type="button" class="head-btn tl-loop" data-testid="timeline-loop" aria-pressed="false" title="Loop the section under the playhead (8 cycles if there are no sections)">Loop</button>
+      <div class="tl-track" role="slider" tabindex="0" aria-label="Song position in cycles" aria-valuemin="0" aria-valuemax="64" aria-valuenow="0">
+        <div class="tl-blocks"></div>
+        <div class="tl-ghost" hidden></div>
+        <div class="tl-head"></div>
+      </div>
+    </section>
     <section class="panel editor-panel" id="editor-panel" aria-label="Code">
       <div class="panel-head">
         <button type="button" class="sketch-name" id="sketch-name" data-testid="sketch-name" title="Open sketches (double-click to rename)">&hellip;</button>

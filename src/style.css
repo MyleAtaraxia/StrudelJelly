@@ -241,6 +241,27 @@ body:not([data-state="playing"]) .logo-mascot { transition: transform 240ms var(
 }
 .splitter:hover::after, .splitter.dragging::after, .splitter:focus-visible::after { opacity: 1; background: var(--j-frame); }
 .main-col:not(.has-viz) .splitter { display: none; }
+
+/* song timeline above the code (timeline.js) */
+.timeline { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); }
+.tl-time { flex-shrink: 0; min-width: 11ch; font-size: var(--fs-sm); font-weight: var(--fw-label); font-variant-numeric: tabular-nums; }
+.tl-loop[aria-pressed="false"] { background: var(--j-panel); }
+.tl-loop[aria-pressed="true"] { background: var(--j-butter); color: #2B2430; }
+.tl-track {
+  position: relative; flex: 1; min-width: 0; height: 34px; overflow: hidden; cursor: pointer; touch-action: none;
+  border: var(--j-frame-w) solid var(--j-frame); border-radius: var(--r-sm); background: var(--j-field);
+}
+.tl-blocks, .tl-blocks > * { position: absolute; top: 0; bottom: 0; }
+.tl-blocks { left: 0; right: 0; }
+.tl-section { overflow: hidden; border-right: 2px solid var(--j-edge); color: #2B2430; }
+.tl-name { display: inline-block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 1px 6px; font-size: var(--fs-xs); font-weight: var(--fw-head); }
+.tl-name:hover { text-decoration: underline; }
+.tl-blocks > .tl-tick { top: auto; padding: 0 3px; border-left: 1px solid var(--j-soft); font-size: 9px; line-height: 12px; color: var(--j-soft); pointer-events: none; }
+.tl-section ~ .tl-tick { color: #2B2430; }
+.tl-looped { border: 3px solid var(--j-edge); border-radius: 6px; pointer-events: none; }
+.tl-head, .tl-ghost { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--j-edge); pointer-events: none; }
+.tl-ghost { opacity: .35; }
+
 .viz { position: relative; flex-shrink: 0; height: var(--viz-h, 170px); display: flex; flex-direction: column; }
 .viz canvas { display: block; flex: 1; min-height: 0; width: 100%; margin: 0 0 var(--sp-1); }
 .zoom-val { min-width: 72px; text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-label); color: var(--j-soft); }
