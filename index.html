@@ -22,6 +22,9 @@
         </span>
         <span id="play-label">Play</span>
       </button>
+      <button type="button" class="btn pause-btn" id="pause" data-testid="pause" disabled title="Pause" aria-label="Pause" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path></svg>
+      </button>
       <div class="readout">
         <span class="tempo" id="tempo" data-testid="tempo" title="Tempo, assuming 4 beats per cycle (BPM = cycles per minute x 4)"></span>
         <span class="cycle" id="cycle" data-testid="cycle" title="Cycles played since Play">cycle <b>0</b></span>

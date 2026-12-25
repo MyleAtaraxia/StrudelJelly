@@ -135,6 +135,8 @@ body:not([data-state="playing"]) .logo-mascot { transition: transform 240ms var(
 .play-btn.is-playing { background: var(--j-butter); }
 .play-btn.loading .i-play { display: none; }
 .play-btn.loading .spinner { display: block; }
+.pause-btn { width: 32px; padding: 0; }
+.pause-btn[aria-pressed="true"] { background: var(--j-butter); }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
 .btn-sm { height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-sm); }
 .btn-pink { background: var(--j-accent); }
